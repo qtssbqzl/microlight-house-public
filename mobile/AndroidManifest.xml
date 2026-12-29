@@ -1,0 +1,33 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="home.channel.house" android:versionCode="32" android:versionName="0.32">
+ <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="34"/>
+ <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
+ <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
+ <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED"/>
+ <uses-permission android:name="android.permission.INTERNET"/>
+ <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+ <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+ <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+ <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING"/>
+ <application android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:enableOnBackInvokedCallback="false" android:usesCleartextTraffic="true" android:label="微光小屋" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:allowBackup="false">
+  <activity android:name="home.channel.LookPage" android:exported="false"/>
+  <activity android:name="home.channel.MediaLab" android:exported="false"/>
+  <service android:name="home.channel.InboxService" android:exported="false" android:foregroundServiceType="remoteMessaging"/>
+  <activity android:name="home.channel.ChatLab" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:exported="true">
+   <intent-filter>
+    <action android:name="android.intent.action.MAIN"/>
+    <category android:name="android.intent.category.LAUNCHER"/>
+   </intent-filter>
+   <intent-filter>
+    <action android:name="android.intent.action.SEND"/>
+    <category android:name="android.intent.category.DEFAULT"/>
+    <data android:mimeType="text/plain"/>
+    <data android:mimeType="image/*"/>
+   </intent-filter>
+   <intent-filter>
+    <action android:name="android.intent.action.SEND_MULTIPLE"/>
+    <category android:name="android.intent.category.DEFAULT"/>
+    <data android:mimeType="image/*"/>
+   </intent-filter>
+  </activity>
+ </application>
+</manifest>

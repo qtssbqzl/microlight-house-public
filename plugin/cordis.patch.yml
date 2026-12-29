@@ -1,0 +1,40 @@
+- insert:
+    - id: whalenest
+      name: dsh-whalenest
+    - id: microlight-private-preset
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: microlight-private
+        name: 微光小屋 · 私人陪伴
+        description: 在绑定的会话中使用小屋角色卡，保留本地工具。
+        order: 30
+        plugins:
+          - id: microlight-companion
+            name: dsh-whalenest/companion
+          - id: checklist
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: true
+          - id: questions
+            name: '@deepseek-ai/dsh-tool-ask-user'
+          - id: history-management
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compact
+                name: '@deepseek-ai/dsh-compaction-basic'
+                config:
+                  thresholdRatio: 0.27
+                  retainRatio: 0.05
+                  maxTokens: 6144
+              - id: manual-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: prune
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 2000
+                  headChars: 1200
+                  tailChars: 400

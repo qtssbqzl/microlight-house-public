@@ -1,0 +1,23 @@
+{
+  "name": "dsh-whalenest",
+  "version": "0.32.0",
+  "private": true,
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "optionalDependencies": {"ws": "^8.18.3"},
+  "type": "module",
+  "description": "微光小屋 · 私人陪伴会话控制台",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./companion": "./companion.js"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web"
+    }
+  }
+}
