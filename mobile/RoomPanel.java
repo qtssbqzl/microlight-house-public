@@ -18,7 +18,12 @@ final class RoomPanel {
     final int ink,sub,paper,green,soft,well,rule,alert;
     final int w;
     final boolean night;
-    boolean share=true;
+    boolean share=true,landscape;
+    // Only move the dock to the side if both it and the scene have usable width.
+    static int sideWidth(int width,boolean landscape){
+        if(!landscape||width<520)return 0;
+        return Math.min(352,Math.max(256,Math.round(width*.38f)));
+    }
     int zone;
     String timeLabel="窗边日常  ›",activityLabel="小屋日常  ›";
     static final class Cell {
@@ -70,19 +75,30 @@ final class RoomPanel {
     void header(int tab,Size size,String status,boolean undo){
         boolean edit=edits(tab);
         box("back",0,12,46,46,ink,paper).radius(23).icon(edit?"x":"back",ink,22).explain(edit?"取消编辑":"返回主页");
-        int end=w-(edit?121:147);
+        boolean compact=w<350;
+        int end=w-(edit?121:compact?103:147);
+        if(!edit||w>=304){
+            end-=54;
+            box("turnScreen",end+3,12,48,46,green,paper).radius(20)
+                .label(landscape?"竖屏":"横屏",13).explain(landscape?"切换到竖屏":"切换到横屏");
+        }
         label("",57,9,end-57,30,edit?"编辑小屋":RoomSpaces.NAMES[zone],19,ink);
         label("_status",57,38,end-55,21,edit?size.dimensions():status,12,edit?sub:green).light();
         if(edit){
             box("undo",w-114,12,46,46,green,paper).radius(23).icon("undo",green,22).explain("撤销").disable(!undo);
             box("save",w-62,12,62,46,paper,green).label("保存",15).radius(23);
         }else{
-            box("",w-142,12,90,46,sub,night?well:0xffd5e9e7).radius(23);
-            for(int i=0;i<2;i++){
-                boolean on=(i==1)==night;
-                String key=i==0?"sun":"moon";
-                box(key,w-139+i*44,15,40,40,sub,on?paper:0).radius(20).choose(on)
-                    .icon(key,on?(night?0xffffd891:0xffce721a):sub,21).explain(i==0?"白天":"夜晚");
+            if(compact){
+                String target=night?"sun":"moon";
+                box(target,w-98,12,46,46,green,paper).radius(23).icon(target,green,21).explain(night?"切换白天":"切换夜晚");
+            }else{
+                box("",w-142,12,90,46,sub,night?well:0xffd5e9e7).radius(23);
+                for(int i=0;i<2;i++){
+                    boolean on=(i==1)==night;
+                    String key=i==0?"sun":"moon";
+                    box(key,w-139+i*44,15,40,40,sub,on?paper:0).radius(20).choose(on)
+                        .icon(key,on?(night?0xffffd891:0xffce721a):sub,21).explain(i==0?"白天":"夜晚");
+                }
             }
             box("hide",w-46,12,46,46,green,paper).radius(23).icon("expand",green,20).explain("隐藏面板");
         }
@@ -165,8 +181,9 @@ final class RoomPanel {
         }else{
             option("lite",0,2,88,44,"轻量人偶",!full);
             option("full",1,2,88,44,available?"全身模型":"未装全身模型",full).disable(!available);
-            option("idle",0,2,138,44,idle?"待机动作 · 开":"待机动作 · 关",idle).explain("待机动作，"+(idle?"已开启":"已暂停"));
-            option("share",1,2,138,44,share?"场景感知 · 开":"场景感知 · 关",share).explain("场景感知，"+(share?"已开启":"已关闭"));
+            option("idle",0,3,138,44,idle?"待机 · 开":"待机 · 关",idle).explain(idle?"待机动作已开启":"待机动作已暂停");
+            option("share",1,3,138,44,w<300?"感知":"场景感知",share).explain(share?"场景感知已开启":"场景感知已关闭");
+            slot("orientation",2,3,14,6,138,44,green,soft).label(w<300?"横竖屏":"屏幕方向",13);
             slot("dress",0,available?3:2,14,7,190,44,green,soft).label("衣橱与模型",13);
             slot("daily",1,available?3:2,14,7,190,44,green,well).label("小屋日常",13);
             if(available)slot("help",2,3,14,7,190,44,green,well).label("指南与署名",13);

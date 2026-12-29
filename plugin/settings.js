@@ -55,6 +55,27 @@ export function profiles(dir){
     if(!Number.isSafeInteger(data.version)||!data.values)throw Error('invalid profile')
     return data
   }
+  // Provision only on an explicit selection. A pre-existing profile (even with
+  // blank paths) or a legacy root-level book must remain exactly where it was.
+  function initialize(id){
+    const f=file(id)
+    const owner=path.basename(f,'.json')
+    if(fs.existsSync(f)||directories.some(k=>fs.existsSync(path.join(dir,'whalenest-'+owner+'-'+k+'.json'))))return
+    const values={...defaults}
+    const root=path.resolve(dir)
+    for(const key of directories){
+      const location=path.join(root,'books',owner.slice(0,16),key)
+      fs.mkdirSync(location,{recursive:true,mode:0o700})
+      if(path.relative(fs.realpathSync.native(root),fs.realpathSync.native(location))!==path.relative(root,location))
+        throw new Invalid('默认目录指向了其他位置，请检查资料目录')
+      values[key]=location
+    }
+    const data={version:0,values:validate(values)}
+    fs.mkdirSync(path.dirname(f),{recursive:true,mode:0o700})
+    // Exclusive creation also works on volumes without hard-link support.
+    try{fs.writeFileSync(f,JSON.stringify(data),{flag:'wx',mode:0o600,flush:true})}
+    catch(e){if(e.code!=='EEXIST')throw e}
+  }
   function save(id,version,input){
     const old=read(id)
     if(old.version!==version)throw new Invalid('设置已被修改，请刷新后再试')
@@ -67,5 +88,5 @@ export function profiles(dir){
     fs.renameSync(temp,f)
     return data
   }
-  return {read,save}
+  return {read,save,initialize}
 }

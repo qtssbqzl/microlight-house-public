@@ -210,6 +210,7 @@ try{
   for(const stream of [child.stderr,child.stdout])stream.on('data',v=>{log+=v})
   const [code]=await once(child,'close')
   if(wakeCheck){
+    if(presetCheck&&fs.existsSync(path.join(lab,'titles.verified')))console.log('PASS DSH renamed session title via catalog')
     if(presetCheck&&(presetSeen<4||!controlSeen))throw Error('Preset not verified '+log.slice(-1400))
     assert.equal(fs.readFileSync(path.join(lab,'guard.pass'),'utf8'),'26')
     assert.ok(registered.has('mcp__whalenest__thought'))

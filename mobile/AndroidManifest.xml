@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="home.channel.house" android:versionCode="32" android:versionName="0.32">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="home.channel.house" android:versionCode="34" android:versionName="0.32.2">
  <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="34"/>
  <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
  <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
@@ -12,7 +12,7 @@
   <activity android:name="home.channel.LookPage" android:exported="false"/>
   <activity android:name="home.channel.MediaLab" android:exported="false"/>
   <service android:name="home.channel.InboxService" android:exported="false" android:foregroundServiceType="remoteMessaging"/>
-  <activity android:name="home.channel.ChatLab" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:exported="true">
+  <activity android:name="home.channel.ChatLab" android:configChanges="orientation|screenSize" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:exported="true">
    <intent-filter>
     <action android:name="android.intent.action.MAIN"/>
     <category android:name="android.intent.category.LAUNCHER"/>

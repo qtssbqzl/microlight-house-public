@@ -366,6 +366,7 @@ public final class ChatLab extends Activity {
         home.setVisibility(View.GONE);root.setVisibility(View.GONE);
         screens.addView(room.view(),-1,-1);
         roomControls();roomRead();roomState();
+        room.applyOrientation();
         if(active)room.resume();
     }
     void closeRoom(){
@@ -375,6 +376,16 @@ public final class ChatLab extends Activity {
         getWindow().setStatusBarColor(look.paper);getWindow().setNavigationBarColor(look.paper);
         getWindow().getDecorView().setSystemUiVisibility(look.dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         opened=false;navigate(false);
+        old.restoreOrientation();
+    }
+    @Override public void onConfigurationChanged(android.content.res.Configuration config){
+        super.onConfigurationChanged(config);
+        if(room!=null)room.configurationChanged();
+        if(playGrid!=null&&playGrid.getParent() instanceof ScrollView){
+            ScrollView scroller=(ScrollView)playGrid.getParent();
+            scroller.getLayoutParams().height=Math.min(dp(280),getResources().getDisplayMetrics().heightPixels/3);
+            scroller.requestLayout();
+        }
     }
     void roomRead(){
         if(room==null||!room.chat.reading())return;
@@ -791,8 +802,8 @@ public final class ChatLab extends Activity {
     private void welcome(){
         LinearLayout page=box(false);Dialog dlg=sheet("欢迎来到微光小屋",page);
         String[] topics={"01   选择一个陪伴会话","02   让手机和电脑连在一起","03   绑定新手机"};
-        String[] notes={"打开 DSH 侧栏的微光小屋，选择已有的主会话。可以先设置双方资料和记忆位置。",
-            "电脑连接手机热点或已配置的可信网络，在插件的手机连接页启用对应线路。",
+        String[] notes={"在 DSH 侧栏打开微光小屋，选择使用「私人陪伴」预设的主会话，点「绑定并启用」。资料目录自动准备。",
+            "首次启用后，从托盘退出并重开 DSH，打开该会话。在插件的手机连接页添加自己的热点或其他可信网络。",
             "电脑点配对新手机，复制一次性配对串，到这里粘贴。已有聊天和资料由原会话继续提供。"};
         for(int i=0;i<3;i++){page.addView(label(topics[i],17,green));page.addView(label(notes[i],14,muted));gap(page,10);}
         page.addView(button("粘贴配对串",true,v->{dlg.dismiss();pair();}));
@@ -800,9 +811,26 @@ public final class ChatLab extends Activity {
         page.addView(button("稍后连接",false,v->dlg.dismiss()));
         dlg.setOnDismissListener(v->getSharedPreferences("welcome",0).edit().putBoolean("seen",true).apply());dlg.show();
     }
+    private void notices(){
+        LinearLayout list=box(false);
+        Dialog dlg=sheet("模型署名与软件许可",list);
+        for(String file:new String[]{"credits.txt","LICENSE.txt"}){
+            try(Reader in=new InputStreamReader(getAssets().open(file),"UTF-8")){
+                StringBuilder body=new StringBuilder();
+                char[] buffer=new char[2048];
+                for(int n;(n=in.read(buffer))>0;)body.append(buffer,0,n);
+                TextView text=label(body.toString(),14,ink);
+                text.setTextIsSelectable(true);
+                android.text.util.Linkify.addLinks(text,android.text.util.Linkify.WEB_URLS);
+                text.setLinkTextColor(green);
+                list.addView(text);gap(list,14);
+            }catch(IOException e){list.addView(label("未能读取 "+file,14,muted));}
+        }
+        dlg.show();
+    }
     private void maintenance(){
         LinearLayout list=box(false);Dialog dlg=sheet("数据与设备",list);
-        list.addView(label("本机 0.32  ·  通信协议 "+HomeChannel.PROTOCOL,17,ink));
+        list.addView(label("本机 0.32.2  ·  通信协议 "+HomeChannel.PROTOCOL,17,ink));
         TextView check=label("连接后可检查电脑版本",14,muted);list.addView(check);
         if(source instanceof HomeChannel){
             HomeChannel c=(HomeChannel)source;
@@ -813,6 +841,7 @@ public final class ChatLab extends Activity {
             },()->{});
         }
         list.addView(button("连接引导",false,v->{dlg.dismiss();welcome();}));
+        list.addView(button("模型署名与软件许可",false,v->{dlg.dismiss();notices();}));
         list.addView(button("导出脱敏诊断报告",false,v->{
             dlg.dismiss();startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("text/plain").putExtra(Intent.EXTRA_TITLE,"小屋诊断.txt"),955);
         }));
@@ -850,7 +879,7 @@ public final class ChatLab extends Activity {
         });
     }
     private void diagnostics(Uri uri){
-        String report="微光小屋 0.32\nAndroid API "+Build.VERSION.SDK_INT+"\n协议 "+HomeChannel.PROTOCOL+
+        String report="微光小屋 0.32.2\nAndroid API "+Build.VERSION.SDK_INT+"\n协议 "+HomeChannel.PROTOCOL+
             "\n已配置通道 "+(source instanceof HomeChannel)+"\n连续同步失败 "+failures+
             "\n待发数量 "+outbox().getAll().size()+"\n通知已开启 "+getSystemService(NotificationManager.class).areNotificationsEnabled()+
             "\n后台收信 "+LinkStore.enabled(this)+"\n";

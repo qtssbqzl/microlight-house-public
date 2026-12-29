@@ -125,9 +125,9 @@ final class RoomCast {
             }
             if(!full)continue;
             boolean custom=selection.override[i]!=null;
-            if(!custom&&!selection.bundled)continue;
+            if(!custom&&!selection.hasBundled(i))continue;
             Model m=models[i];m.style=new RoomStyle(i==1,custom);
-            try(InputStream file=custom?new FileInputStream(selection.override[i]):assets.open(RoomActor.FILES[i],AssetManager.ACCESS_STREAMING)){
+            try(InputStream file=custom?new FileInputStream(selection.override[i]):assets.open(RoomActor.PEER_MODEL,AssetManager.ACCESS_STREAMING)){
                 m.actor=RoomActor.read(file,m);
                 m.dressed=true;
                 m.style.dress(m.actor,selection.outfit[i],m);

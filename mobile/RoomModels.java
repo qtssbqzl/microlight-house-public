@@ -29,6 +29,7 @@ final class RoomModels {
             if(slot>0&&slot<=2&&file(ctx,i,slot).isFile())override[i]=file(ctx,i,slot);
         }
     }
+    boolean hasBundled(int who){return who==0&&bundled;}
     boolean available(){return bundled||override[0]!=null||override[1]!=null;}
     static File file(Context ctx,int who,int slot){
         return new File(ctx.getNoBackupFilesDir(),"room-avatar-"+who+"-"+slot+".mha");

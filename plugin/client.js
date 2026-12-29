@@ -291,16 +291,18 @@ window.__ModuleLoader__.load({
         if(!draft||!profile)return null
         const pages=['资料目录','角色卡','自主唤醒']
         return h('fieldset',{disabled:busy||state.wake?.paused},
-          h('header',null,h('h3',null,'会话设置'),h('small',null,profile.updated?'上次保存 '+new Date(profile.updated).toLocaleString():'尚未配置')),
-          h('small',null,state.wake?.paused?'通道暂停 · 当前只读':state.wake?'独立测试通道 · 设置仅作用于当前绑定。':'预备模式 · 仅保存配置，未启动手机通道或主动唤醒。'),
+          h('header',null,h('h3',null,'会话设置'),h('small',null,profile.updated?'上次保存 '+new Date(profile.updated).toLocaleString():'已使用默认设置')),
+          h('small',null,state.wake?.paused?'通道暂停 · 当前只读':state.wake?'仅作用于当前绑定的会话。':'预备模式 · 仅保存配置，未启动手机通道或主动唤醒。'),
           h('footer',null,...pages.map((title,i)=>btn(title,()=>select(i),tab===i))),
           tab===0?h('div',null,
-            field('memory','长期记忆库 · memory'),field('diary','日记 · diary'),field('notes','小笔记 · notes'),
-            h('small',null,'启用独立资料库后，留空使用小屋私有目录，也可填写已有本机目录。改路径不会搬迁旧记录。')):
+            h('small',null,'下方是当前保存位置，无需手动建目录。自定义时请选择已存在的本机目录，改路径不会搬迁旧记录。'),
+            ...[['memory','长期记忆'],['diary','日记'],['notes','小笔记']].map(([key,label])=>
+              field(key,label,'text',{placeholder:state.libraryRoot,title:draft[key]||state.libraryRoot})),
+            h('small',null,'留空使用原有资料根目录，文件按会话及类别分开保存。')):
           tab===1?h('div',null,
-            field('name','角色名称','text',{maxLength:80}),
-            field('identity','固定设定 · 身份与关系','area',{rows:5,maxLength:16000}),
-            field('personality','性格与说话习惯','area',{rows:7,maxLength:16000}),
+            field('name','角色名称','text',{maxLength:80,placeholder:'沿用会话中的称呼'}),
+            field('identity','固定设定 · 身份与关系','area',{rows:5,maxLength:16000,placeholder:'可选，默认保留会话原有设定'}),
+            field('personality','性格与说话习惯','area',{rows:7,maxLength:16000,placeholder:'可选，默认沿用原本的表达习惯'}),
             field('evolve','允许角色自行演化性格','checkbox'),
             h('small',null,'启用独立资料库并授权后，角色只能修改性格栏。固定设定由你维护，DSH 原角色卡保持不变。')):
           h('div',null,
@@ -357,9 +359,9 @@ window.__ModuleLoader__.load({
           .wn-console aside{border-radius:20px;background:linear-gradient(116deg,#559cfe26,#52d3c719);padding:20px;margin:16px 0}
           .wn-console footer{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
         `),
-        h('header',null,h('div',null,h('h2',null,'微光小屋'),h('small',null,'0.32  ·  手机协议 2')),btn(busy?'读取中…':'刷新',()=>request())),
-        loaded&&!current&&h('aside',null,h('h3',null,'首次连接'),h('p',null,'1  用「微光小屋 · 私人陪伴」预设建立主会话，或选择已使用此预设的会话，确认绑定。'),
-          h('p',null,'2  设置角色卡和资料路径，首次启用手机通道并重启 DSH，选择可信线路，点「配对新手机」。'),h('p',null,'3  在手机端粘贴一次性配对串。确认双方显示已连接。')),
+        h('header',null,h('div',null,h('h2',null,'微光小屋'),h('small',null,'0.32.2  ·  手机协议 2')),btn(busy?'读取中…':'刷新',()=>request())),
+        loaded&&!current&&h('aside',null,h('h3',null,'首次连接'),h('p',null,'1  选择使用「微光小屋 · 私人陪伴」预设的主会话，点「绑定并启用」。'),
+          h('p',null,'2  小屋会准备好资料目录并保留原有设定。从托盘重启 DSH，打开该会话，选择可信网络后点「配对新手机」。'),h('p',null,'3  在手机端粘贴一次性配对串。确认双方显示已连接。')),
         !loaded?h('aside',null,busy?'正在读取会话…':'尚未取得绑定状态'):h('aside',null,h('small',null,'目标会话 · '+(current?(current.live?'已加载':'已保存'):state.binding.id?'暂不可用':'未绑定')),
           h('h3',null,current?.title||(state.binding.id?'已选择的会话':'选择陪伴会话')),
           state.preset&&state.binding.id&&h('p',null,state.preset.state==='unavailable'?'暂时无法检查预设':
@@ -367,14 +369,17 @@ window.__ModuleLoader__.load({
             (state.preset.matched?' · 私人陪伴':' · 未使用私人陪伴')+
             ' · 小屋 MCP '+state.preset.channel+' · 其他 MCP '+state.preset.other),
           h('small',null,state.binding.id||'绑定只保存会话标识，不会触发对话。'),
-          state.canSetup&&h('footer',null,btn('首次启用手机通道',()=>request({action:'firstSetup',id:state.binding.id,revision:state.binding.revision}),true)),
+          state.canSetup&&h('footer',null,btn('启用手机通道',()=>request({action:'firstSetup',id:state.binding.id,revision:state.binding.revision}),true)),
           state.firstSetup&&h('p',null,'通道已创建。请从托盘退出并重开 DSH，打开微光小屋陪伴会话，在手机连接中选择可信网络和配对新手机。'),
           !state.firstSetup&&!state.wake?.paused&&state.binding.id&&h('footer',null,btn('解除绑定',()=>choose(null)))),
         state.wake?.paused&&h('p',{role:'alert'},scheduleSummary(state.wake)),
         !draft&&error&&h('p',{role:'alert'},error),
         pending!==undefined&&h('aside',null,h('b',null,pending?'确认将目标设为 '+(pending.title||'此会话')+'？':'解除当前绑定？'),
           h('small',null,pending?.id||'原会话和历史记录都会保留。'),
-          h('footer',null,btn('取消',()=>choose(undefined)),btn('确认',()=>request({id:pending?.id??null,revision:state.binding.revision}),true))),
+          pending&&state.canQuickSetup&&h('p',null,'自动准备记忆、日记和小笔记，沿用现有人设。新会话默认关闭自主唤醒与性格演化。配对前需自行选择可信网络。'),
+          h('footer',null,btn('取消',()=>choose(undefined)),
+            btn(pending&&state.canQuickSetup?'仅绑定':'确认',()=>request({id:pending?.id??null,revision:state.binding.revision}),!state.canQuickSetup),
+            pending&&state.canQuickSetup&&btn('绑定并启用',()=>request({action:'quickSetup',id:pending.id,revision:state.binding.revision}),true))),
         state.canCare&&h(Care,{key:state.binding.id+'-'+state.binding.revision,state,request,locked:!!(busy||dirty||state.wake?.paused)}),
         networkPanel(),
         state.canCheckMedia&&state.binding.id&&h('article',null,
@@ -387,7 +392,7 @@ window.__ModuleLoader__.load({
         editor(),
         h('header',null,h('h3',null,'可选会话'),loaded&&h('small',null,options.length+' 个匹配')),
         h('input',{placeholder:'按名称或会话 ID 筛选',value:filter,onChange:e=>search(e.target.value)}),
-        ...options.map(r=>h('article',{key:r.id},h('div',null,h('b',null,r.title||'未命名会话'),
+        ...options.map(r=>h('article',{key:r.id},h('div',null,h('b',null,r.title||r.id),
           h('small',null,(r.live?'已加载':'历史会话')+(r.created?' · '+new Date(r.created).toLocaleString():'')),
           h('small',null,r.id)),current?.id===r.id?h('strong',null,'当前'):!state.wake?.paused&&btn('选择',e=>{choose(r);e.target.closest('section').scrollIntoView({block:'start'})}))),
         loaded&&!busy&&!options.length&&h('p',null,'没有匹配的会话'),

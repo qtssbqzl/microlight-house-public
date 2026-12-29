@@ -2,7 +2,7 @@ import {optionalTransport} from '../plugin/transport.js'
 import {setTimeout as delay} from 'node:timers/promises'
 import {once} from 'node:events'
 import {profiles,defaults} from '../plugin/settings.js'
-import {bindings} from '../plugin/catalog.js'
+import {bindings,catalog} from '../plugin/catalog.js'
 import fs from 'node:fs'
 import path from 'node:path'
 import {randomUUID} from 'node:crypto'
@@ -26,6 +26,19 @@ export function apply(ctx){
     const chosen=config.scheduler?alternate.agent:agent
     const other=config.scheduler?agent:alternate.agent
     const id=chosen.session.header.id
+    if(preset&&ctx.get('sessionTitle')){
+      const titles=ctx.get('sessionTitle')
+      for(const label of ['测试小屋','小屋已改名']){
+        titles.rename(chosen.session,label)
+        if((await catalog(ctx)).find(row=>row.id===id)?.title!==label)throw Error('DSH title mismatch')
+        // Exercise the non-projected list path using the actual title snapshot API.
+        if(ctx.get('sessionQuery')?.readTitleSnapshots){
+          const queryOnly={get:key=>key==='sessionQuery'?ctx.get(key):undefined}
+          if((await catalog(queryOnly)).find(row=>row.id===id)?.title!==label)throw Error('DSH title snapshot mismatch')
+        }
+      }
+      fs.writeFileSync(path.join(dir,'titles.verified'),'ok')
+    }
     const bound=store.change([{id}],{id,revision:store.read().revision})
     fs.writeFileSync(path.join(dir,'transport.json'),JSON.stringify({...config,...bound}))
     let time=new Date(2026,10,18,12,0).getTime()

@@ -14,6 +14,32 @@ test('catalog excludes children, merges live and persisted rows without message 
   assert.deepEqual(await catalog({get:k=>ctx[k]}),[{id:'alpha',title:'A',created:0,live:true}])
   await assert.rejects(catalog({get:()=>null}))
 })
+test('title projections, nested snapshots and live renames stay aligned by session id',async()=>{
+  const row=id=>({header:{id},messages:['hidden']})
+  const active=row('loaded')
+  let title='初始名称'
+  const ctx={
+    sessions:{list:()=>[active]},
+    sessionQuery:{listSessions:()=>[row('loaded'),row('cold'),row('history'),row('untitled'),{header:{id:'old',archived:true}}],
+      async readTitleSnapshots(ids){
+        assert.deepEqual(ids,['history','untitled'])
+        return [{sessionId:'untitled',status:'rejected',reason:Error('unavailable')},
+          {sessionId:'history',status:'fulfilled',value:{session:{id:'history'},title:{title:' 历史名称 '}}}]
+      }},
+    sessionProjections:{
+      getProjections(s,keys){assert.equal(s,active);assert.deepEqual(keys,['title']);return {values:{title}}},
+      getProjectionsFromCache(header){if(header.id==='cold')return {values:{title:'冷会话'}}}
+    }}
+  const host={get:k=>ctx[k]}
+  const rows=await catalog(host)
+  assert.deepEqual(rows.map(r=>r.title),['初始名称','冷会话','历史名称','会话 · untitled'])
+  assert.ok(!JSON.stringify(rows).includes('hidden'))
+  title='刚刚改名'
+  assert.equal((await catalog(host))[0].title,title)
+  const query={listSessions:()=>[row('x'),row('y')],readTitle:async id=>({title:'名称'+id})}
+  assert.deepEqual((await catalog({get:k=>k==='sessionQuery'?query:null})).map(r=>r.title),['名称x','名称y'])
+})
+
 test('desktop host binding lifecycle',async t=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'whalenest-'))
   let handler,inject,rows=[{header:{id:'real'}}]
@@ -49,6 +75,52 @@ test('desktop host binding lifecycle',async t=>{
   assert.equal(snapshot.rows.length,0)
   assert.equal((await call({id:null,revision:1},next)).status,200)
   off()
+})
+test('quick setup prepares writable private books without touching a previous installation',async t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'wn-quick-'))
+  let handler,inject
+  const services={sessions:{list:()=>[{header:{id:'test'}}]},webServer:{register(o){handler=o.handler;return ()=>{}}}}
+  const off=mount({get:k=>services[k],on(k,cb){inject=cb}},dir)
+  t.after(()=>{off();fs.rmSync(dir,{recursive:true,force:true})})
+  const env=[];inject(env)
+  async function call(edit){
+    const req={url:env[0].value.route,headers:{'x-whalenest':env[0].value.token,'content-type':'application/json'},
+      socket:{remoteAddress:'127.0.0.1'},method:'POST',setEncoding(){},async *[Symbol.asyncIterator](){yield JSON.stringify(edit)}}
+    let code,data
+    await handler(req,{writeHead(n){code=n},end(raw){data=JSON.parse(raw)}})
+    return {code,data}
+  }
+  const op={id:'test',revision:0,action:'quickSetup'}
+  assert.equal((await call({...op,id:'unknown'})).code,409)
+  assert.equal((await call({...op,revision:1})).code,409)
+  assert.deepEqual(fs.readdirSync(dir),[])
+  const {code,data}=await call(op)
+  assert.equal(code,200,data.error)
+  assert.equal(data.firstSetup,true)
+  assert.equal(data.canQuickSetup,false)
+  const v=data.profile.values
+  assert.equal(v.wake,false);assert.equal(v.evolve,false);assert.equal(v.identity,'')
+  const {journal}=await import('../plugin/journal.js')
+  const run=journal(dir,'test')
+  for(const kind of ['memory','diary','notes']){
+    assert.equal(path.basename(v[kind]),kind)
+    run({op:'record_write',kind,key:'a',title:'test',text:'stored',version:0})
+    assert.equal(run({op:'record_search',kind}).total,1)
+    assert.equal(fs.readdirSync(v[kind]).length,1)
+  }
+  const cfg=path.join(dir,'transport.json'),before=fs.readFileSync(cfg)
+  assert.deepEqual(JSON.parse(before).trustedNetworks,[])
+  assert.equal((await call(op)).code,409)
+  assert.deepEqual(fs.readFileSync(cfg),before)
+  const p=profiles(dir)
+  p.initialize('other')
+  assert.notEqual(p.read('other').values.memory,v.memory)
+  const saved=p.save('other',0,{...defaults,identity:'existing',memory:dir})
+  p.initialize('other')
+  assert.deepEqual(p.read('other'),saved)
+  journal(dir,'legacy')({op:'record_write',kind:'memory',key:'a',version:0,title:'test',text:'old'})
+  p.initialize('legacy')
+  assert.equal(journal(dir,'legacy')({op:'record_search',kind:'memory'}).total,1)
 })
 test('first setup requires a valid binding and never changes an existing phone secret',async t=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'wn-setup-'))

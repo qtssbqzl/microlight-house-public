@@ -110,12 +110,23 @@ public final class RoomSmoke {
             public void curve(float a,float b,float x,float y){}
             public void ring(float x,float y,float r){}
         };
-        for(int width:new int[]{256,276,296,336,370,460,720})for(int tab=0;tab<=4;tab++)
+        for(int w=240;w<=1440;w++){
+            check(RoomPanel.sideWidth(w,false)==0,"portrait drawer should stay at bottom");
+            int side=RoomPanel.sideWidth(w,true);
+            check(w<520?side==0:side>=256&&side<=352&&w-24-side>=240,"landscape drawer width");
+        }
+        for(int width:new int[]{256,276,296,303,304,336,349,350,370,460,720})for(int tab=0;tab<=4;tab++)
             for(boolean night:new boolean[]{true,false})for(int id=0;id<COUNT;id++){
                 RoomPlan plan=new RoomPlan();
                 RoomPanel bar=new RoomPanel(width,night),content=new RoomPanel(width,night);
+                bar.landscape=width>=460;
                 bar.header(tab,plan.size(),"本机预览",night);
+                if(!RoomPanel.edits(tab)||width>=304)
+                    check(bar.cells.stream().anyMatch(c->c.key.equals("turnScreen")&&c.label.equals(bar.landscape?"竖屏":"横屏")),"orientation toggle");
+
                 content.body(tab,plan,id,NAMES,night,night,true,1);
+                if(tab==RoomPanel.OPTIONS)
+                    check(content.cells.stream().anyMatch(c->c.key.equals("orientation")),"orientation settings");
                 for(RoomPanel ui:new RoomPanel[]{bar,content}){
                     for(RoomPanel.Cell c:ui.cells){
                         check(c.x>=0&&c.w>0&&c.x+c.w<=width&&c.y+c.h<=(ui==bar?RoomPanel.BAR:RoomPanel.HEIGHT),"panel bounds "+c.key);
@@ -618,5 +629,23 @@ public final class RoomSmoke {
         }
         System.out.println("PASS 13 wrist contacts, secondary motion, four seasons, custom furniture, resource packs");
     }
-    public static void main(String[] args)throws Exception{extended();costumes();rooms();daily();life();furniture();chatBounds();duo();plan();expansion();panels();camera();meshes();poses();movements();}
+    private static void bundledModel()throws Exception{
+        int[] count=new int[3];
+        try(InputStream file=new FileInputStream("assets/"+RoomActor.PEER_MODEL)){
+            RoomActor model=RoomActor.read(file,new RoomActor.Sink(){
+                public void texture(int id,byte[] png)throws IOException{
+                    check(javax.imageio.ImageIO.read(new ByteArrayInputStream(png))!=null,"texture");
+                    count[0]++;
+                }
+                public void mesh(RoomActor actor,int tex,int n,ByteBuffer geom,ByteBuffer faces){
+                    count[1]+=n;count[2]+=faces.remaining()/6;
+                    check(tex<=count[0]&&geom.remaining()==n*(RoomActor.STRIDE+6*actor.frames()),"pose geometry");
+                }
+            });
+            check(count[0]>0&&count[1]>0&&count[2]>0&&model.walk>0&&model.sit>0&&model.hug>0,"bundled model");
+            check(model.gesture(0,.5f,.1f)!=null,"animated poses");
+            System.out.println("PASS peer model · textures "+count[0]+" · triangles "+count[2]+" · frames "+model.frames());
+        }
+    }
+    public static void main(String[] args)throws Exception{bundledModel();extended();costumes();rooms();daily();life();furniture();chatBounds();duo();plan();expansion();panels();camera();meshes();poses();movements();}
 }

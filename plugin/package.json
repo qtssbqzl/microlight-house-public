@@ -1,6 +1,6 @@
 {
   "name": "dsh-whalenest",
-  "version": "0.32.0",
+  "version": "0.32.2",
   "private": true,
   "license": "PolyForm-Noncommercial-1.0.0",
   "optionalDependencies": {"ws": "^8.18.3"},

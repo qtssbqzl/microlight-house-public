@@ -1,8 +1,16 @@
-# Only reviewed source paths are tracked.
+# Only reviewed source files and release assets are tracked.
 *
 !/plugin/
 !/mobile/
 !/tools/
+!/assets/
+!/releases/
+!/assets/credits.txt
+!/assets/peer.mha
+!/releases/MicroLight-0.32.2.apk
+!/releases/MicroLight-0.32.2.apk.sha256
+!/update.ps1
+!/安装与升级.md
 !/art/
 !/test/
 !/.gitattributes
@@ -14,6 +22,7 @@
 !/SECURITY.md
 !/THIRD_PARTY.md
 !/art/ChatArt.java
+!/art/house.png
 !/art/house.xml
 !/art/starlight.mjs
 !/build-media.ps1

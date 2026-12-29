@@ -1,1 +1,4 @@
 * text=auto eol=lf
+/art/house.png binary
+/assets/peer.mha binary
+/releases/*.apk binary

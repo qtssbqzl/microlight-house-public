@@ -8,6 +8,7 @@
   "SECURITY.md",
   "THIRD_PARTY.md",
   "art/ChatArt.java",
+  "art/house.png",
   "art/house.xml",
   "art/starlight.mjs",
   "build-media.ps1",
@@ -114,5 +115,11 @@
   "tools/check-release.mjs",
   "tools/export-source.ps1",
   "tools/source-files.json",
+  "assets/credits.txt",
+  "assets/peer.mha",
+  "releases/MicroLight-0.32.2.apk",
+  "releases/MicroLight-0.32.2.apk.sha256",
+  "update.ps1",
+  "安装与升级.md",
   "社区资源包.md"
 ]

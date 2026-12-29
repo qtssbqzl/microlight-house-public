@@ -19,6 +19,8 @@ try{
  $art=@('-Dfile.encoding=UTF-8','-Djava.awt.headless=true','art/ChatArt.java',"$out/res","$out/bubbles.png")
  $manifest='mobile/AndroidManifest.xml'
  Invoke-AndroidTool "$env:JAVA_HOME/bin/java.exe" $art
+ New-Item -ItemType Directory "$out/res/drawable-nodpi"|Out-Null
+ Copy-Item -LiteralPath art/house.png -Destination "$out/res/drawable-nodpi/house_art.png"
  New-Item -ItemType Directory "$out/res/mipmap-anydpi-v26"|Out-Null
  foreach($name in @('ic_launcher','ic_launcher_round')){
    Copy-Item -LiteralPath art/house.xml -Destination "$out/res/mipmap-anydpi-v26/$name.xml"
@@ -28,7 +30,14 @@ try{
  Invoke-AndroidTool "$env:JAVA_HOME/bin/jar.exe" @('cf',"$out/input.jar",'-C',"$out/classes",'.')
  Invoke-AndroidTool "$tools/d8.bat" @('--min-api','28','--lib',$android,'--output',$out,"$out/input.jar")
  $apk=if($Unsigned){'dist/MicroLight-unsigned.apk'}else{'dist/MicroLight-debug.apk'}
+ # Keep unreviewed local files out of the application even if they exist in assets/.
+ New-Item -ItemType Directory "$out/assets" | Out-Null
+ foreach($part in @('peer.mha','credits.txt')){
+   Copy-Item -LiteralPath "assets/$part" -Destination "$out/assets/$part"
+ }
+ Copy-Item -LiteralPath 'LICENSE' -Destination "$out/assets/LICENSE.txt"
  $link=@('link','-I',$android,'--manifest',$manifest,"$out/art.zip",'-o',"$out/base.apk")
+ $link+=@('-A',"$out/assets",'-0','mha')
  Invoke-AndroidTool "$tools/aapt2.exe" $link
  Push-Location $out
  try{Invoke-AndroidTool "$tools/aapt.exe" @('add','base.apk','classes.dex')}finally{Pop-Location}

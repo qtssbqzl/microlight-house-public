@@ -8,7 +8,7 @@ import java.nio.ByteOrder;
 final class RoomActor {
     static final int STRIDE=20;
     static final float UNIT=1f/8192;
-    static final String[] FILES={"peer.mha","self.mha"};
+    static final String PEER_MODEL="peer.mha";
     interface Sink {
         void texture(int id,byte[] png)throws IOException;
         void mesh(RoomActor actor,int texture,int vertices,ByteBuffer geometry,ByteBuffer indices)throws IOException;

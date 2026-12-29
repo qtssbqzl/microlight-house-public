@@ -4,6 +4,7 @@ import android.animation.ValueAnimator;
 import android.app.AlertDialog;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
+import android.content.pm.ActivityInfo;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.opengl.GLSurfaceView;
@@ -20,7 +21,46 @@ import static home.channel.RoomPanel.*;
 final class RoomPage {
     private final ChatLab host;
     final RoomChat chat;
-    private boolean closed,keyboard;
+    private boolean closed,keyboard,wide;
+    private final int outsideOrientation;
+    private static final String[] ORIENTATION_NAMES={"跟随系统","随手机转动","横屏","竖屏"};
+    private boolean landscape(){
+        return host.getResources().getConfiguration().orientation==Configuration.ORIENTATION_LANDSCAPE;
+    }
+    void applyOrientation(){
+        if(closed)return;
+        int mode=prefs.getInt("roomOrientation",0);
+        int requested=mode==1?ActivityInfo.SCREEN_ORIENTATION_SENSOR:
+            mode==2?ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE:
+            mode==3?ActivityInfo.SCREEN_ORIENTATION_PORTRAIT:outsideOrientation;
+        if(host.getRequestedOrientation()!=requested)host.setRequestedOrientation(requested);
+    }
+    void restoreOrientation(){
+        if(host.getRequestedOrientation()!=outsideOrientation)host.setRequestedOrientation(outsideOrientation);
+    }
+    private void setRoomOrientation(int mode){
+        prefs.edit().putInt("roomOrientation",mode).apply();
+        applyOrientation();
+        if(host.isInMultiWindowMode())toast("已记住方向，分屏时由系统决定窗口大小");
+    }
+    private String screenChoice(int mode){
+        return (prefs.getInt("roomOrientation",0)==mode?"✓  ":"")+ORIENTATION_NAMES[mode];
+    }
+    private void orientationMenu(){
+        menu("屏幕方向","只在小屋生效。横屏时可向左或向右握持手机，离开后恢复原方向。");
+        row(screenChoice(0),()->setRoomOrientation(0),screenChoice(1),()->setRoomOrientation(1));
+        row(screenChoice(2),()->setRoomOrientation(2),screenChoice(3),()->setRoomOrientation(3));
+    }
+    void configurationChanged(){
+        if(closed)return;
+        clearDrag();
+        root.requestLayout();
+        paint();
+        if(sheet!=null&&sheet.isShowing())root.post(()->{
+            if(!closed&&sheet!=null&&sheet.isShowing())
+                sheet.getWindow().setLayout(Math.min(dp(488),Math.max(dp(230),root.getWidth()-dp(20))),-2);
+        });
+    }
     View view(){return root;}
     private boolean isDestroyed(){return closed||host.isDestroyed();}
     private void finish(){host.closeRoom();}
@@ -311,7 +351,7 @@ final class RoomPage {
         host.getWindow().setStatusBarColor(background);host.getWindow().setNavigationBarColor(background);
         host.getWindow().getDecorView().setSystemUiVisibility(night?0:
             View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
-        header.show(night,p->{p.zone=zone;p.header(tab,plan.size(),connection,plan.canUndo());},false);
+        header.show(night,p->{p.zone=zone;p.landscape=landscape();p.header(tab,plan.size(),connection,plan.canUndo());},false);
         fill(tray,colors.paper,26);
         tray.setClipToOutline(true);
         dock.show(night,p->{p.share=share;p.timeLabel=clockTitle();p.activityLabel=activity();p.body(tab,plan,selected,names,available,full,idle,focus);},animate);
@@ -349,6 +389,8 @@ final class RoomPage {
         switch(key){
         case "props":propMenu(selected-CUSTOM);break;
         case "zones":zones();break;
+        case "turnScreen":setRoomOrientation(landscape()?3:2);break;
+        case "orientation":orientationMenu();break;
         case "dress":wardrobe();break;
         case "daily":dailyMenu();break;
         case "back":onBackPressed();break;
@@ -386,7 +428,7 @@ final class RoomPage {
             Toast.makeText(host,share?"小屋打开时共享虚拟场景":"已关闭场景感知，仍可接收基础动作",Toast.LENGTH_SHORT).show();break;
         case "help":
             new AlertDialog.Builder(host).setTitle("小屋操作指南")
-                .setMessage("左上角可以收起聊天或查看新消息。小屋与平时共用同一个聊天记录和草稿。\n\n单指拖动旋转视角，双指缩放或平移。点灯切换日夜。点空地走动，点家具选择谁来用，点角色打开动作与邀请。点视角页的时段名称，或设置里的「小屋日常」，选择日常模式、昼夜、虚拟天气和家具动画。\n\n在布置的「起居」和「趣物」里选一件，点空地或「放入」。圆点表示已放置，可以拖动、旋转和收起。点「方案」可试摆整套暖居。\n\n扩建时每次调整 0.4 米。布置和扩建可以一起撤销，点右上角保存后生效。\n\n布置页的「导入」支持四个尺寸的静态 GLB。主页「外观 → 资源包」可以导入社区主题、渐变气泡与家具。聊天栏点 ＋ 可以开一局双人小游戏。\n\n动作页的预览不会发消息。在「双人动作与邀请」选择邀请后，确认发送才会进入聊天。收到对方的邀请时可接受或婉拒。\n\n视角页点时段可以切换日常模式、光线和模拟天气。点绿植浇水，点水族箱喂鱼，点猫窝叫猫，轻点走出窝的小猫摸摸它。\n\n开启场景感知后，小屋在前台时会将虚拟位置、姿态、光线、季节、天气和日常进度同步到已配对的电脑，编辑草稿不会同步。动作结果单独报告，不发送聊天消息。")
+                .setMessage("点顶部的横屏或竖屏切换方向，设置中还可选择随手机转动。左上角可以收起聊天或查看新消息。小屋与平时共用同一个聊天记录和草稿。\n\n单指拖动旋转视角，双指缩放或平移。点灯切换日夜。点空地走动，点家具选择谁来用，点角色打开动作与邀请。点视角页的时段名称，或设置里的「小屋日常」，选择日常模式、昼夜、虚拟天气和家具动画。\n\n在布置的「起居」和「趣物」里选一件，点空地或「放入」。圆点表示已放置，可以拖动、旋转和收起。点「方案」可试摆整套暖居。\n\n扩建时每次调整 0.4 米。布置和扩建可以一起撤销，点右上角保存后生效。\n\n布置页的「导入」支持四个尺寸的静态 GLB。主页「外观 → 资源包」可以导入社区主题、渐变气泡与家具。聊天栏点 ＋ 可以开一局双人小游戏。\n\n动作页的预览不会发消息。在「双人动作与邀请」选择邀请后，确认发送才会进入聊天。收到对方的邀请时可接受或婉拒。\n\n视角页点时段可以切换日常模式、光线和模拟天气。点绿植浇水，点水族箱喂鱼，点猫窝叫猫，轻点走出窝的小猫摸摸它。\n\n开启场景感知后，小屋在前台时会将虚拟位置、姿态、光线、季节、天气和日常进度同步到已配对的电脑，编辑草稿不会同步。动作结果单独报告，不发送聊天消息。")
                 .setNeutralButton("模型署名",(d,w)->credits()).setPositiveButton("知道了",null).show();break;
         case "credits":credits();break;
         case "lite":case "full":case "idle":
@@ -480,7 +522,7 @@ final class RoomPage {
     }
     private boolean bundled,importing;
     private boolean autoDress(){return prefs.getBoolean("autoDress."+binding,false);}
-    private boolean canDress(){return autoDress()&&share&&full&&(bundled||models.override[0]!=null)&&!editing;}
+    private boolean canDress(){return autoDress()&&share&&full&&(models.hasBundled(0)||models.override[0]!=null)&&!editing;}
     private void propMenu(int slot){
         if(importing){toast("请等当前导入完成");return;}
         int id=CUSTOM+slot;
@@ -519,7 +561,7 @@ final class RoomPage {
         menu("两个人的衣橱","模型文件只留在本机。允许自主换装后会共享她的搭配编号，不会改变你的衣服。");
         for(int i=0;i<2;i++){
             final int who=i;
-            section(names[i==0?FIGURE:SELF]+"   ·   "+(models.override[i]!=null?"导入模型":bundled?"原模型":"轻量人偶"));
+            section(names[i==0?FIGURE:SELF]+"   ·   "+(models.override[i]!=null?"导入模型":models.hasBundled(i)?"大肥鱼 · 精模":"轻量人偶"));
             row(RoomStyle.LOOKS[models.outfit[i]]+"   ›",()->looks(who),"更换模型   ›",()->modelMenu(who));
         }
         section("只允许她换自己的搭配   ·   场景感知开启时生效");
@@ -532,10 +574,10 @@ final class RoomPage {
             prefs.edit().putBoolean("sway",!models.physics).apply();
             models=new RoomModels(host,prefs,bundled);paint();wardrobe();
         },null,null);
-        if(bundled)row("模型署名与规约",this::credits,null,null);
+        if(bundled)row("大肥鱼 · 星玄Sivan · 模型署名与规约",this::credits,null,null);
     }
     private void looks(int who){
-        if(!bundled&&models.override[who]==null){modelMenu(who);return;}
+        if(!models.hasBundled(who)&&models.override[who]==null){modelMenu(who);return;}
         menu("给"+names[who==0?FIGURE:SELF]+"换装","服饰会跟随当前动作。自定义模型的头围和肩宽可能有差异。");
         String[] details={"保留模型原有服饰","莓红贝雷帽和金边披肩","深蓝猫耳帽和短斗篷","松绿软帽和奶白围巾"};
         for(int j=0;j<details.length;j++){
@@ -555,7 +597,7 @@ final class RoomPage {
     private void modelMenu(int who){
         if(importing){toast("正在转换模型，请稍等");return;}
         menu(names[who==0?FIGURE:SELF]+"的模型","仅导入本地 GLB 2.0 或 VRM，需内嵌贴图，建议人形骨架，最大 48 MiB。原模型始终保留。");
-        row(bundled?"使用原模型":"使用轻量人偶",()->{
+        row(models.hasBundled(who)?"使用大肥鱼精模":"使用轻量人偶",()->{
             prefs.edit().putInt("wear"+who,0).apply();applyLook(who);
         },null,null);
         for(int j=1;j<=2;j++){
@@ -1048,6 +1090,8 @@ final class RoomPage {
     }
     RoomPage(ChatLab host,Bundle state,String instance,ChatLook look,RoomChat chat){
         this.host=host;this.chat=chat;
+        outsideOrientation=state==null?host.getRequestedOrientation():
+            state.getInt("outsideOrientation",host.getRequestedOrientation());
         prefs=host.getSharedPreferences("window-room",ChatLab.MODE_PRIVATE);
         binding=instance;
         share=prefs.getBoolean("roomShare",true);
@@ -1055,7 +1099,7 @@ final class RoomPage {
         names[FIGURE]=look.peer;names[SELF]=look.self;
         try{
             String[] files=host.getAssets().list("");
-            available=files!=null&&Arrays.asList(files).containsAll(Arrays.asList(RoomActor.FILES));
+            available=files!=null&&Arrays.asList(files).contains(RoomActor.PEER_MODEL);
         }catch(IOException ignored){}
         bundled=available;
         models=new RoomModels(host,prefs,bundled);available=models.available();
@@ -1073,11 +1117,23 @@ final class RoomPage {
             if(a!=null&&a.length==5)camera=new Camera(plan.size(),1,1,a[0],a[1],a[2],a[3],a[4]);
         }
         if(!editing)restorePose();
-        boolean wide=host.getResources().getConfiguration().orientation==Configuration.ORIENTATION_LANDSCAPE;
         root=line(false);header=new RoomControls(host,true,this::tap);
         LinearLayout.LayoutParams bar=new LinearLayout.LayoutParams(-1,dp(BAR));
         bar.setMargins(dp(12),0,dp(12),0);root.addView(header,bar);
-        LinearLayout content=line(wide);
+        // Keep the same GL surface, room link, editor and chat composer during rotation.
+        LinearLayout content=new LinearLayout(host){
+            @Override protected void onMeasure(int width,int height){
+                float density=getResources().getDisplayMetrics().density;
+                int side=RoomPanel.sideWidth(Math.round(MeasureSpec.getSize(width)/density),landscape());
+                wide=side!=0;
+                setOrientation(wide?HORIZONTAL:VERTICAL);
+                setGravity(Gravity.START|(wide?Gravity.CENTER_VERTICAL:Gravity.TOP));
+                LinearLayout.LayoutParams scene=(LinearLayout.LayoutParams)viewport.getLayoutParams();
+                scene.width=wide?0:-1;scene.height=wide?-1:0;
+                tray.getLayoutParams().width=wide?dp(side):-1;
+                super.onMeasure(width,height);
+            }
+        };
         root.setMotionEventSplittingEnabled(false);content.setMotionEventSplittingEnabled(false);
         root.addView(content,new LinearLayout.LayoutParams(-1,0,1));
         surface=new GLSurfaceView(host);
@@ -1132,7 +1188,7 @@ final class RoomPage {
                 draw();
             }
         });
-        content.addView(viewport,new LinearLayout.LayoutParams(wide?0:-1,wide?-1:0,1));
+        content.addView(viewport,new LinearLayout.LayoutParams(-1,0,1));
         dock=new RoomControls(host,false,this::tap);dock.setMinimumHeight(dp(HEIGHT));
         tray=new ScrollView(host){
             protected void onMeasure(int width,int height){
@@ -1142,8 +1198,7 @@ final class RoomPage {
         };
         tray.setVerticalScrollBarEnabled(false);tray.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
         tray.addView(dock,-1,dp(HEIGHT));tray.setElevation(dp(3));
-        int side=Math.min(dp(365),Math.max(dp(276),Math.round(host.getResources().getDisplayMetrics().widthPixels*.44f)));
-        LinearLayout.LayoutParams layout=new LinearLayout.LayoutParams(wide?side:-1,-2);
+        LinearLayout.LayoutParams layout=new LinearLayout.LayoutParams(-1,-2);
         layout.setMargins(dp(12),dp(3),dp(12),dp(12));content.addView(tray,layout);
         root.setOnApplyWindowInsetsListener((v,insets)->{
             if(android.os.Build.VERSION.SDK_INT>=30){
@@ -1160,6 +1215,7 @@ final class RoomPage {
         paint();
     }
     void save(Bundle out){
+        out.putInt("outsideOrientation",outsideOrientation);
         out.putInt("zone",zone);
         if(editing)out.putStringArray("undo",plan.undoStates());
         out.putInt("tab",tab);out.putInt("focus",focus);out.putBoolean("hidden",hidden);

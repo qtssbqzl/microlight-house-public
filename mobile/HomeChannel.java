@@ -13,7 +13,7 @@ import java.security.cert.X509Certificate;
 
 /** Blocking transport. Call on an IO thread. Persist IDs before submitting. */
 public final class HomeChannel implements ChatSource {
-    static final int BUILD=32,PROTOCOL=2;
+    static final int BUILD=34,PROTOCOL=2;
     private final String base, key;
     private volatile String instance;
     private SSLSocketFactory tls;

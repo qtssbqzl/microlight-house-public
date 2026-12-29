@@ -19,6 +19,7 @@ export function mount(ctx,dir,options){
   const reasons={WN_BINDING:'unbound',WN_STALE:'stale',WN_IN_USE:'occupied',WN_LEGACY:'legacy',WN_CHECK:'unchecked',EADDRINUSE:'port'}
   let transport,failed,firstSetup=false
   const channel=join(dir,'transport.json')
+  const fresh=()=>!transport&&!existsSync(channel)&&!existsSync(join(dir,'device-network.json'))
   function paused(){
     const code=failed||transport?.conflict()
     if(code)return {reason:reasons[code]||'startup',paused:true}
@@ -52,14 +53,22 @@ export function mount(ctx,dir,options){
       let binding=store.read()
       if(firstSetup&&edit&&!edit.action)return reply(409,{error:'请先重开 DSH 以完成首次启用'})
       let mediaCheck,pairing,care
-      if(edit?.action==='firstSetup'){
-        if(transport||existsSync(channel)||existsSync(join(dir,'device-network.json'))||!binding.id||
-            binding.id!==edit.id||binding.revision!==edit.revision||!rows.some(r=>r.id===binding.id))
-          return reply(409,{error:'已有配置或会话已变化。为保留原配对，未重新初始化。'})
+      const quick=edit?.action==='quickSetup'
+      const enabling=quick||edit?.action==='firstSetup'
+      if(enabling||(edit&&!edit.action&&edit.id!==null)){
+        const target=rows.find(r=>r.id===edit.id)
+        if(!target||edit.revision!==binding.revision||enabling&&(!fresh()||binding.id!==(quick?null:target.id)))
+          return reply(409,{error:'会话或通道已变化，请刷新后重试。'})
+        try{agents.initialize(target.id)}
+        catch{return reply(422,{error:'无法准备资料目录，请检查小屋目录的写入权限。'})}
+      }
+      if(enabling){
+        if(quick)binding=store.change(rows,edit)
         const initial={...binding,enabled:true,care:true,journal:true,scheduler:true,allowProactive:true,
           port:18767,networkPort:18768,managedNetwork:true,trustedNetworks:[],
           phoneKey:randomBytes(32).toString('hex'),toolKey:randomBytes(32).toString('hex')}
-        writeFileSync(channel,JSON.stringify(initial),{mode:0o600,flag:'wx',flush:true})
+        try{writeFileSync(channel,JSON.stringify(initial),{mode:0o600,flag:'wx',flush:true})}
+        catch{return reply(409,{error:'会话已绑定，但通道创建失败。请刷新后检查目录权限或已有配置。'})}
         firstSetup=true
       }else if(edit?.action==='care'){
         if(!binding.id||binding.id!==edit.id||binding.revision!==edit.revision||!transport?.care||
@@ -98,7 +107,7 @@ export function mount(ctx,dir,options){
       const network=transport?.links?.status()
       let activity
       try{activity=transport?.activity?.()}catch{}
-      reply(200,{binding,rows,canSetup:!!binding.id&&!transport&&!existsSync(channel)&&!existsSync(join(dir,'device-network.json')),firstSetup,network,pairing,activity,care,canCare:!!transport?.care,preset:options?.preset?.(),mediaCheck,canCheckMedia:!!transport?.listening&&!paused(),wake:paused()??transport?.wake?.status(),profile:binding.id&&rows.some(r=>r.id===binding.id)?agents.read(binding.id):null})
+      reply(200,{binding,rows,canQuickSetup:!binding.id&&fresh(),canSetup:!!binding.id&&fresh(),libraryRoot:dir,firstSetup,network,pairing,activity,care,canCare:!!transport?.care,preset:options?.preset?.(),mediaCheck,canCheckMedia:!!transport?.listening&&!paused(),wake:paused()??transport?.wake?.status(),profile:binding.id&&rows.some(r=>r.id===binding.id)?agents.read(binding.id):null})
     }catch{reply(503,{error:'无法读取会话或绑定文件，请检查 DSH 服务与目录权限'})}
   }
   const unregister=server.register({kind:'exact',path:route,handler})

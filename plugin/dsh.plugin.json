@@ -1,6 +1,6 @@
 {
   "name": "dsh-whalenest",
-  "version": "0.32.0",
+  "version": "0.32.2",
   "description": "微光小屋 · 私人陪伴会话控制台",
   "entry": {
     "name": "dsh-whalenest",
